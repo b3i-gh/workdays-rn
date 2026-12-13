@@ -8,11 +8,12 @@ export const exportBackup = async () => {
     const expenses = (await loadData(STORAGE_KEYS.savings)) ?? [];
     const invoicePaymentDates =
       (await loadData(STORAGE_KEYS.invoicePaymentDates)) ?? {};
+    const taxInputs2026 = await loadData(STORAGE_KEYS.taxInputs2026);
 
     // Keep all days with their status (worked, vacation, sick)
     const filteredWorkDays = Object.entries(workDays).reduce(
       (acc, [date, status]) => {
-        if (status) {
+        if (typeof status === "string" && status) {
           acc[date] = status;
         }
         return acc;
@@ -25,6 +26,7 @@ export const exportBackup = async () => {
       workDays: filteredWorkDays,
       expenses,
       invoicePaymentDates,
+      taxInputs2026,
     };
 
     const json = JSON.stringify(backupData, null, 2);

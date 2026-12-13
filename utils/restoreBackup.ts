@@ -21,7 +21,7 @@ export const restoreBackup = async (
     if (!data || typeof data !== "object")
       throw new Error("Invalid backup format");
 
-    const { workDays, expenses, invoicePaymentDates } = data;
+    const { workDays, expenses, invoicePaymentDates, taxInputs2026 } = data;
     console.log("[DEBUG] Restored data:", data);
 
     // Clear all existing data first
@@ -32,6 +32,9 @@ export const restoreBackup = async (
     await saveData(STORAGE_KEYS.savings, expenses);
     if (invoicePaymentDates) {
       await saveData(STORAGE_KEYS.invoicePaymentDates, invoicePaymentDates);
+    }
+    if (taxInputs2026) {
+      await saveData(STORAGE_KEYS.taxInputs2026, taxInputs2026);
     }
     onRestore(workDays, expenses);
 

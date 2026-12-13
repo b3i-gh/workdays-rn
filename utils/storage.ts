@@ -5,6 +5,7 @@ export const STORAGE_KEYS = {
   workDays: "workDays",
   savings: "expenses",
   invoicePaymentDates: "invoicePaymentDates",
+  taxInputs2026: "taxInputs2026",
 };
 
 export const saveData = async (key: string, value: any) => {
