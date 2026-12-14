@@ -236,6 +236,10 @@ const YearScreen = () => {
   };
 
   const previousYear = sections.find((section) => section.year === 2025);
+  const currentYear = sections.find((section) => section.year === 2026);
+  const payments2026 = previousYear && currentYear
+    ? calcPayments2026(previousYear.totals.gross, currentYear.totals.gross)
+    : null;
 
   return (
     <SafeAreaView style={styles.safearea}>
@@ -272,25 +276,8 @@ const YearScreen = () => {
               {section.year === 2026 && (
                 <View style={styles.taxInstallments}>
                   <Text style={styles.sectionFinancials}>
-                    Balance 2026 / Advance 2027 (estimate)
+                    📊 Balance 2026: {payments2026 ? formatCurrency(payments2026.june) : "-"} | Advance 2027: {payments2026 ? formatCurrency(payments2026.november) : "-"}
                   </Text>
-                  {previousYear ? (() => {
-                    const payments = calcPayments2026(previousYear.totals.gross, section.totals.gross);
-                    return (
-                      <>
-                        <Text style={styles.sectionFinancials}>
-                          June 2027: {formatCurrency(payments.june)}
-                        </Text>
-                        <Text style={styles.sectionFinancials}>
-                          November 2027: {formatCurrency(payments.november)}
-                        </Text>
-                      </>
-                    );
-                  })() : (
-                    <Text style={styles.sectionFinancials}>
-                      Assign 2025 payment dates to estimate 2026 advances.
-                    </Text>
-                  )}
                 </View>
               )}
               <Text style={styles.collapseIcon}>
@@ -301,21 +288,6 @@ const YearScreen = () => {
             {/* Section Content */}
             {!collapsedYears.has(section.year) && (
               <View style={styles.sectionContent}>
-                {section.year === 2026 && (
-                  <View style={styles.paymentRecap}>
-                    <Text style={styles.paymentNote}>
-                      Estimated from payments assigned to 2025 and 2026; unassigned months are excluded. Assumes 2026 advances based on 2025 were paid in full. No deductions, credits, contribution caps, rounding or deferrals are included. Verify amounts and deadlines with your accountant.
-                    </Text>
-                    {previousYear && (() => {
-                      const payments = calcPayments2026(previousYear.totals.gross, section.totals.gross);
-                      return (payments.taxBalance < 0 || payments.inpsBalance < 0) ? (
-                        <Text style={styles.paymentNote}>
-                          Estimated credits are not offset: income tax {formatCurrency(Math.max(0, -payments.taxBalance))}; INPS {formatCurrency(Math.max(0, -payments.inpsBalance))}.
-                        </Text>
-                      ) : null;
-                    })()}
-                  </View>
-                )}
                 <View style={styles.rowHeader}>
                   <Text style={styles.cellHeader}>Month</Text>
                   <Text style={styles.cellHeader}>Days</Text>
@@ -446,15 +418,6 @@ const styles = StyleSheet.create({
   },
   sectionContent: {
     padding: 12,
-  },
-  paymentRecap: {
-    marginBottom: 20,
-  },
-  paymentNote: {
-    color: "#444",
-    fontSize: 12,
-    lineHeight: 18,
-    marginTop: 8,
   },
   rowHeader: {
     flexDirection: "row",
