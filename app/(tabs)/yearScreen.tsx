@@ -8,15 +8,12 @@ import {
   Text,
   View,
   TouchableOpacity,
-  TextInput,
-  Alert,
 } from "react-native";
 import DateTimePicker from "@react-native-community/datetimepicker";
 import {
   calcPayments2026,
   calcTaxesFromGross,
   dailyRateForYear,
-  type TaxInputs2026,
 } from "../../utils/finance";
 import { loadData, saveData, STORAGE_KEYS } from "../../utils/storage";
 import type { DayStatus } from "../../contexts/GlobalStateProvider";
@@ -53,21 +50,6 @@ const formatCurrency = (value: number): string => {
   })}`;
 };
 
-type TaxInputStrings = Record<keyof TaxInputs2026, string>;
-
-const emptyTaxInputs: TaxInputStrings = {
-  contributionsPaid: "",
-  taxAdvancePaid: "",
-  inpsAdvancePaid: "",
-};
-
-const parseAmount = (value: string): number | null => {
-  const normalized = value.trim().replace(",", ".");
-  if (!/^\d+(\.\d{1,2})?$/.test(normalized)) return null;
-  const amount = Number(normalized);
-  return Number.isFinite(amount) ? amount : null;
-};
-
 const YearScreen = () => {
   const [sections, setSections] = useState<YearSection[]>([]);
   const [collapsedYears, setCollapsedYears] = useState<Set<number | null>>(
@@ -76,19 +58,8 @@ const YearScreen = () => {
   const [showDatePicker, setShowDatePicker] = useState(false);
   const [selectedMonth, setSelectedMonth] = useState<string | null>(null);
   const [tempDate, setTempDate] = useState(new Date());
-  const [taxInputs, setTaxInputs] = useState<TaxInputStrings>(emptyTaxInputs);
-  const [savedTaxInputs, setSavedTaxInputs] = useState<TaxInputs2026 | null>(null);
-
   const fetchData = async () => {
     const workDays = (await loadData(STORAGE_KEYS.workDays)) ?? {};
-    const savedInputs: TaxInputs2026 | null =
-      (await loadData(STORAGE_KEYS.taxInputs2026)) ?? null;
-    setSavedTaxInputs(savedInputs);
-    setTaxInputs(savedInputs ? {
-      contributionsPaid: String(savedInputs.contributionsPaid),
-      taxAdvancePaid: String(savedInputs.taxAdvancePaid),
-      inpsAdvancePaid: String(savedInputs.inpsAdvancePaid),
-    } : emptyTaxInputs);
     const paymentDates: { [month: string]: string } =
       (await loadData(STORAGE_KEYS.invoicePaymentDates)) ?? {};
 
@@ -264,29 +235,7 @@ const YearScreen = () => {
     setSelectedMonth(null);
   };
 
-  const saveTaxInputs = async () => {
-    const contributionsPaid = parseAmount(taxInputs.contributionsPaid);
-    const taxAdvancePaid = parseAmount(taxInputs.taxAdvancePaid);
-    const inpsAdvancePaid = parseAmount(taxInputs.inpsAdvancePaid);
-    if (contributionsPaid === null || taxAdvancePaid === null || inpsAdvancePaid === null) {
-      Alert.alert("Invalid amounts", "Enter a non-negative amount for each field. Use 0 if nothing was paid.");
-      return;
-    }
-
-    const values = { contributionsPaid, taxAdvancePaid, inpsAdvancePaid };
-    try {
-      await saveData(STORAGE_KEYS.taxInputs2026, values);
-      setSavedTaxInputs(values);
-    } catch {
-      Alert.alert("Save failed", "The tax inputs could not be saved. Please try again.");
-    }
-  };
-
-  const taxInputsChanged = savedTaxInputs !== null && (
-    parseAmount(taxInputs.contributionsPaid) !== savedTaxInputs.contributionsPaid ||
-    parseAmount(taxInputs.taxAdvancePaid) !== savedTaxInputs.taxAdvancePaid ||
-    parseAmount(taxInputs.inpsAdvancePaid) !== savedTaxInputs.inpsAdvancePaid
-  );
+  const previousYear = sections.find((section) => section.year === 2025);
 
   return (
     <SafeAreaView style={styles.safearea}>
@@ -320,6 +269,30 @@ const YearScreen = () => {
                   </Text>                  
                 </View>
               )}
+              {section.year === 2026 && (
+                <View style={styles.taxInstallments}>
+                  <Text style={styles.sectionFinancials}>
+                    Balance 2026 / Advance 2027 (estimate)
+                  </Text>
+                  {previousYear ? (() => {
+                    const payments = calcPayments2026(previousYear.totals.gross, section.totals.gross);
+                    return (
+                      <>
+                        <Text style={styles.sectionFinancials}>
+                          June 2027: {formatCurrency(payments.june)}
+                        </Text>
+                        <Text style={styles.sectionFinancials}>
+                          November 2027: {formatCurrency(payments.november)}
+                        </Text>
+                      </>
+                    );
+                  })() : (
+                    <Text style={styles.sectionFinancials}>
+                      Assign 2025 payment dates to estimate 2026 advances.
+                    </Text>
+                  )}
+                </View>
+              )}
               <Text style={styles.collapseIcon}>
                 {collapsedYears.has(section.year) ? "▼" : "▲"}
               </Text>
@@ -330,56 +303,17 @@ const YearScreen = () => {
               <View style={styles.sectionContent}>
                 {section.year === 2026 && (
                   <View style={styles.paymentRecap}>
-                    <Text style={styles.paymentTitle}>Balance 2026 / Advance 2027</Text>
                     <Text style={styles.paymentNote}>
-                      Enter amounts actually paid. Include all deductible INPS contributions paid during 2026, even if they relate to another year. Enter 0 if none.
+                      Estimated from payments assigned to 2025 and 2026; unassigned months are excluded. Assumes 2026 advances based on 2025 were paid in full. No deductions, credits, contribution caps, rounding or deferrals are included. Verify amounts and deadlines with your accountant.
                     </Text>
-                    {([
-                      ["contributionsPaid", "Deductible INPS paid in 2026"],
-                      ["taxAdvancePaid", "2026 income tax advances paid"],
-                      ["inpsAdvancePaid", "2026 INPS advances paid"],
-                    ] as const).map(([key, label]) => (
-                      <View key={key} style={styles.inputGroup}>
-                        <Text style={styles.inputLabel}>{label} (€)</Text>
-                        <TextInput
-                          accessibilityLabel={`${label} in euros`}
-                          style={styles.input}
-                          keyboardType="decimal-pad"
-                          value={taxInputs[key]}
-                          onChangeText={(value) => setTaxInputs((previous) => ({ ...previous, [key]: value }))}
-                          placeholder="0.00"
-                          placeholderTextColor="#666"
-                        />
-                      </View>
-                    ))}
-                    <TouchableOpacity
-                      accessibilityRole="button"
-                      style={styles.saveButton}
-                      onPress={saveTaxInputs}
-                    >
-                      <Text style={styles.saveButtonText}>Save and calculate</Text>
-                    </TouchableOpacity>
-                    {taxInputsChanged && <Text style={styles.paymentNote}>Unsaved changes: the amounts below use the last saved inputs.</Text>}
-                    {savedTaxInputs ? (() => {
-                      const payments = calcPayments2026(section.totals.gross, savedTaxInputs);
-                      return (
-                        <View style={styles.paymentResults}>
-                          <Text style={styles.paymentHeading}>June 2027 · {formatCurrency(payments.june)}</Text>
-                          <Text style={styles.paymentLine}>2026 income tax balance: {payments.taxBalance < 0 ? `credit ${formatCurrency(-payments.taxBalance)}` : formatCurrency(payments.taxBalance)}</Text>
-                          <Text style={styles.paymentLine}>2026 INPS balance: {payments.inpsBalance < 0 ? `credit ${formatCurrency(-payments.inpsBalance)}` : formatCurrency(payments.inpsBalance)}</Text>
-                          <Text style={styles.paymentLine}>2027 income tax advance: {formatCurrency(payments.firstTaxAdvance)}</Text>
-                          <Text style={styles.paymentLine}>2027 INPS advance: {formatCurrency(payments.inpsAdvance)}</Text>
-                          <Text style={styles.paymentHeading}>November 2027 · {formatCurrency(payments.november)}</Text>
-                          <Text style={styles.paymentLine}>2027 income tax advance: {formatCurrency(payments.secondTaxAdvance)}</Text>
-                          <Text style={styles.paymentLine}>2027 INPS advance: {formatCurrency(payments.inpsAdvance)}</Text>
-                        </View>
-                      );
-                    })() : (
-                      <Text style={styles.paymentNote}>Save all three amounts to calculate the payment estimate.</Text>
-                    )}
-                    <Text style={styles.paymentNote}>
-                      Estimate based on assigned payment dates; unassigned months are excluded. The summary above uses the original simplified tax calculation without the contribution deduction. Historical method, 50/50 income tax advances and Gestione Separata INPS advances of 40/40. Credits are shown separately and not offset. Other credits, contribution caps, rounding, deferrals and changes in law are not included. Verify amounts and deadlines with your accountant.
-                    </Text>
+                    {previousYear && (() => {
+                      const payments = calcPayments2026(previousYear.totals.gross, section.totals.gross);
+                      return (payments.taxBalance < 0 || payments.inpsBalance < 0) ? (
+                        <Text style={styles.paymentNote}>
+                          Estimated credits are not offset: income tax {formatCurrency(Math.max(0, -payments.taxBalance))}; INPS {formatCurrency(Math.max(0, -payments.inpsBalance))}.
+                        </Text>
+                      ) : null;
+                    })()}
                   </View>
                 )}
                 <View style={styles.rowHeader}>
@@ -516,61 +450,11 @@ const styles = StyleSheet.create({
   paymentRecap: {
     marginBottom: 20,
   },
-  paymentTitle: {
-    fontSize: 16,
-    fontWeight: "bold",
-    color: "#1d4e22",
-    marginBottom: 8,
-  },
   paymentNote: {
     color: "#444",
     fontSize: 12,
     lineHeight: 18,
     marginTop: 8,
-  },
-  inputGroup: {
-    marginTop: 10,
-  },
-  inputLabel: {
-    color: "#222",
-    fontSize: 13,
-    marginBottom: 4,
-  },
-  input: {
-    borderWidth: 1,
-    borderColor: "#888",
-    borderRadius: 6,
-    backgroundColor: "#fff",
-    paddingHorizontal: 10,
-    paddingVertical: 8,
-    color: "#111",
-    fontSize: 16,
-  },
-  saveButton: {
-    backgroundColor: "#267b2b",
-    borderRadius: 6,
-    alignItems: "center",
-    padding: 12,
-    marginTop: 12,
-  },
-  saveButtonText: {
-    color: "#fff",
-    fontWeight: "bold",
-  },
-  paymentResults: {
-    marginTop: 12,
-  },
-  paymentHeading: {
-    fontSize: 15,
-    fontWeight: "bold",
-    color: "#1d4e22",
-    marginTop: 10,
-    marginBottom: 4,
-  },
-  paymentLine: {
-    color: "#222",
-    fontSize: 13,
-    lineHeight: 20,
   },
   rowHeader: {
     flexDirection: "row",
