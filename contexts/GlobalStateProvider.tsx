@@ -6,7 +6,7 @@ import React, {
   useEffect,
   useState,
 } from "react";
-import { calcTaxesFromGross } from "../utils/finance";
+import { calcTaxesFromGross, dailyRateForYear } from "../utils/finance";
 import { loadData, saveData, STORAGE_KEYS } from "../utils/storage";
 
 export type DayStatus = "worked" | "vacation" | "sick";
@@ -142,7 +142,7 @@ export const GlobalStateProvider = ({ children }: { children: ReactNode }) => {
         });
 
         yDayWorked += workedDays;
-        const dailyRate = 220;
+        const dailyRate = dailyRateForYear(year);
         const totalGross = workedDays * dailyRate;
         yTotalGross += totalGross;
         const taxes = calcTaxesFromGross(totalGross);

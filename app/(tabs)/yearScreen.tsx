@@ -10,7 +10,11 @@ import {
   TouchableOpacity,
 } from "react-native";
 import DateTimePicker from "@react-native-community/datetimepicker";
-import { calcTaxesFromGross } from "../../utils/finance";
+import {
+  calcPayments2026,
+  calcTaxesFromGross,
+  dailyRateForYear,
+} from "../../utils/finance";
 import { loadData, saveData, STORAGE_KEYS } from "../../utils/storage";
 import type { DayStatus } from "../../contexts/GlobalStateProvider";
 
@@ -54,10 +58,8 @@ const YearScreen = () => {
   const [showDatePicker, setShowDatePicker] = useState(false);
   const [selectedMonth, setSelectedMonth] = useState<string | null>(null);
   const [tempDate, setTempDate] = useState(new Date());
-
   const fetchData = async () => {
     const workDays = (await loadData(STORAGE_KEYS.workDays)) ?? {};
-    const rate = 220;
     const paymentDates: { [month: string]: string } =
       (await loadData(STORAGE_KEYS.invoicePaymentDates)) ?? {};
 
@@ -84,7 +86,7 @@ const YearScreen = () => {
     // Create month summaries
     const allMonths: MonthSummary[] = Object.entries(monthsData).map(
       ([month, counts]) => {
-        const gross = counts.worked * rate;
+        const gross = counts.worked * dailyRateForYear(Number(month.slice(0, 4)));
         const { impostaSostitutiva, contributiInps, net } =
           calcTaxesFromGross(gross);
 
@@ -233,6 +235,12 @@ const YearScreen = () => {
     setSelectedMonth(null);
   };
 
+  const previousYear = sections.find((section) => section.year === 2025);
+  const currentYear = sections.find((section) => section.year === 2026);
+  const payments2026 = previousYear && currentYear
+    ? calcPayments2026(previousYear.totals.gross, currentYear.totals.gross)
+    : null;
+
   return (
     <SafeAreaView style={styles.safearea}>
       <Text style={styles.title}>Fiscal Year Recap</Text>
@@ -263,6 +271,13 @@ const YearScreen = () => {
                   <Text style={styles.sectionFinancials}>
                     📊 Balance 2025: {formatCurrency(section.totals.taxes * 1.5)} | Advance 2026: {formatCurrency(section.totals.taxes * 0.5)}
                   </Text>                  
+                </View>
+              )}
+              {section.year === 2026 && (
+                <View style={styles.taxInstallments}>
+                  <Text style={styles.sectionFinancials}>
+                    📊 Balance 2026: {payments2026 ? formatCurrency(payments2026.june) : "-"} | Advance 2027: {payments2026 ? formatCurrency(payments2026.november) : "-"}
+                  </Text>
                 </View>
               )}
               <Text style={styles.collapseIcon}>

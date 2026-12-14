@@ -1,4 +1,4 @@
-# Workdays v2
+# Workdays v3
 
 App React Native + Expo per tracciare i giorni lavorativi, calcolare guadagni e tasse da pagare.
 
@@ -69,3 +69,8 @@ npm run web
 - Non include lo screen dei savings (rimosso intenzionalmente)
 - Configurato per Android come target principale
 - Aggiornamento del calcolo fiscale: il reddito imponibile in [utils/finance.ts](utils/finance.ts) è stato modificato da 0.78 a 0.67
+- La diaria è €220 per le giornate fino al 2026 e €230 dal 2027, indipendentemente dalla data di pagamento.
+- Nella sezione 2026 di Year Recap, saldo e acconti 2027 sono stimati automaticamente dai compensi attribuiti al 2025 e al 2026. Si assume che gli acconti 2026 calcolati sui dati 2025 siano stati pagati per intero; in assenza dei dati 2025 la stima non viene mostrata.
+- La stima utilizza il metodo storico, imposta sostitutiva 5% e acconti 50/50 per i soggetti ISA; per la Gestione Separata INPS usa il 26,07% e acconti 40/40. Non considera deduzioni, acconti effettivamente versati o altri fattori esterni. I mesi senza data di pagamento sono esclusi e gli eventuali crediti non vengono compensati automaticamente. Massimali, altri crediti, arrotondamenti e proroghe non sono considerati: verificare importi e scadenze con il commercialista. Eventuali dati fiscali inseriti nella precedente versione 3.0 restano nei backup ma non sono usati nella stima.
+
+Riferimenti: [Agenzia delle Entrate: imposta e deduzione dei contributi](https://www.agenziaentrate.gov.it/portale/schede/agevolazioni/regime-agevolato-forfettario/reddito-e-tassazione-nuovo-regime-forfettario-agevolato), [scadenze e acconti](https://www.agenziaentrate.gov.it/portale/schede/pagamenti/imposte-sui-redditi/cosa-imposte-sui-redditi), [INPS: versamenti Gestione Separata](https://www.inps.it/it/it/dettaglio-approfondimento.schede-informative.49920.F24-per-professionisti-iscritti-alla-Gestione-Separata.html).
